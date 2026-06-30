@@ -1,104 +1,112 @@
-# AD de teste com Samba 4 (Docker)
+# Samba 4 Test AD (Docker)
 
-Sobe um Active Directory Domain Controller (Samba 4 AD DC) em um container Linux,
-para testes. Domínio, senha de Administrator e demais parâmetros são definidos
-por variáveis de ambiente — nenhum valor fica fixo na imagem.
+English | [Português](README.pt-BR.md)
 
-## Pré-requisitos
+Runs a Samba 4 Active Directory Domain Controller (AD DC) inside a Linux
+container for development and testing. The domain, Administrator password, and
+other settings are defined through environment variables, so no fixed secrets
+are baked into the image.
 
-- Docker e Docker Compose
-- Portas 53, 88, 135, 137-139, 389, 445, 464, 636, 3268-3269 e 49152-49172
-  livres no host (são as portas padrão de um AD DC)
+## Prerequisites
 
-## Uso
+- Docker and Docker Compose
+- Ports 53, 88, 135, 137-139, 389, 445, 464, 636, 3268-3269, and 49152-49172
+  available on the host. These are the standard AD DC ports.
+
+## Usage
 
 ```bash
 cp .env.example .env
-# edite .env: defina DOMAIN_REALM, ADMIN_PASSWORD, etc.
+# edit .env: set DOMAIN_REALM, ADMIN_PASSWORD, etc.
 
 docker compose up -d --build
 docker compose logs -f
 ```
 
-Na primeira inicialização o container roda `samba-tool domain provision`
-usando as variáveis do `.env`. Nas próximas inicializações, como os dados
-ficam em volumes Docker (`samba_data` e `samba_config`), o domínio já
-provisionado é reaproveitado.
+On the first startup, the container runs `samba-tool domain provision` using the
+variables from `.env`. On later startups, the existing domain is reused because
+the data is stored in Docker volumes (`samba_data` and `samba_config`).
 
-## Variáveis de ambiente
+## Environment Variables
 
-| Variável            | Obrigatória | Padrão            | Descrição                                                            |
-|----------------------|:-----------:|-------------------|------------------------------------------------------------------------|
-| `DOMAIN_REALM`       | sim         | `EXAMPLE.LOCAL`   | Realm Kerberos / domínio DNS completo do AD                            |
-| `ADMIN_PASSWORD`     | sim         | —                 | Senha do `Administrator` (8+ caracteres, maiúscula, minúscula, número e símbolo) |
-| `DOMAIN_NAME`        | não         | derivado do realm | Nome NetBIOS do domínio (máx. 15 caracteres)                          |
-| `SAMBA_HOSTNAME`     | não         | `dc1`             | Hostname / nome NetBIOS do controlador de domínio                      |
-| `DNS_FORWARDER`      | não         | (vazio)           | DNS forwarder para resolver nomes fora do domínio (ex: `8.8.8.8`)      |
-| `SAMBA_DEBUG_LEVEL`  | não         | `1`               | Nível de log do samba (0-10)                                          |
-| `CONTAINER_NAME`     | não         | `samba-ad-dc`     | Nome do container Docker                                              |
-| `TZ`                 | não         | `America/Sao_Paulo` | Timezone do container                                                |
+| Variable            | Required | Default             | Description                                                          |
+|---------------------|:--------:|---------------------|----------------------------------------------------------------------|
+| `DOMAIN_REALM`      | yes      | `EXAMPLE.LOCAL`     | Kerberos realm / full AD DNS domain                                  |
+| `ADMIN_PASSWORD`    | yes      | —                   | `Administrator` password (8+ chars, uppercase, lowercase, number, and symbol) |
+| `DOMAIN_NAME`       | no       | derived from realm  | NetBIOS domain name (max. 15 chars)                                  |
+| `SAMBA_HOSTNAME`    | no       | `dc1`               | Domain controller hostname / NetBIOS machine name                    |
+| `DNS_FORWARDER`     | no       | (empty)             | DNS forwarder for names outside the domain, for example `8.8.8.8`    |
+| `SAMBA_DEBUG_LEVEL` | no       | `1`                 | Samba log level (0-10)                                               |
+| `CONTAINER_NAME`    | no       | `samba-ad-dc`       | Docker container name                                                |
+| `TZ`                | no       | `America/Sao_Paulo` | Container timezone                                                   |
 
-## Testando o AD
+## Testing the AD
 
-Entre no container:
+Enter the container:
 
 ```bash
 docker compose exec samba-ad-dc bash
 ```
 
-Informações do domínio:
+Show domain information:
 
 ```bash
 samba-tool domain info 127.0.0.1
 ```
 
-Listar usuários:
+List users:
 
 ```bash
 samba-tool user list
 ```
 
-## Adicionando usuários
+## Adding Users
 
-### Importar usuários do CSV
+### Import Users from CSV
 
-O arquivo `user-list.csv` na raiz do projeto pode ser importado com o script
-`create-users.sh`. O container precisa estar em execução:
+The `user-list.csv` file in the project root can be imported with the
+`create-users.sh` script. The CSV must use this header:
+
+```csv
+login,email,name,password
+```
+
+The container must be running:
 
 ```bash
 docker compose up -d --build
 ./create-users.sh
 ```
 
-Para criar apenas uma quantidade específica de usuários, defina `USER_LIMIT`:
+To create only a specific number of users, set `USER_LIMIT`:
 
 ```bash
 USER_LIMIT=100 ./create-users.sh
 ```
 
-Se `USER_LIMIT` não for definido, o script processa todos os usuários do CSV.
-Usuários que já existirem no AD são ignorados e aparecem no log como `SKIP`.
+If `USER_LIMIT` is not set, the script processes all users from the CSV.
+Users that already exist in AD are skipped and logged as `SKIP`.
 
-Para testar com apenas o primeiro usuário:
+To test with only the first user:
 
 ```bash
 USER_LIMIT=1 ./create-users.sh
 docker compose exec samba-ad-dc samba-tool user show ana.silva
 ```
 
-### Criar usuário manualmente
+### Create a User Manually
 
-Para criar um usuário com login, nome, e-mail e senha, use
+To create a user with login, name, email, and password, use
 `samba-tool user create`:
 
 ```bash
-samba-tool user create <login> '<senha>' \
-  --given-name=<primeiro-nome> \
-  --surname=<sobrenome> \
+samba-tool user create <login> '<password>' \
+  --given-name=<first-name> \
+  --surname=<last-name> \
   --mail-address=<email>
 ```
 
-Exemplo:
+Example:
 
 ```bash
 docker compose exec samba-ad-dc \
@@ -108,46 +116,47 @@ docker compose exec samba-ad-dc \
     --mail-address=ana.silva@exemplo.com
 ```
 
-- `<login>` é o `sAMAccountName` (nome de usuário usado para logon).
-- A senha precisa cumprir a política padrão do domínio (8+ caracteres,
-  maiúscula, minúscula, número e símbolo).
-- `--given-name` e `--surname` juntos formam o nome de exibição do usuário.
-- `--mail-address` define o atributo `mail` do usuário no AD (não cria uma
-  caixa de e-mail, é só o atributo usado por aplicações/LDAP).
+- `<login>` is the `sAMAccountName`, the username used for logon.
+- The password must satisfy the default domain policy: 8+ characters with
+  uppercase, lowercase, number, and symbol.
+- `--given-name` and `--surname` together define the user's display name.
+- `--mail-address` sets the AD `mail` attribute. It does not create an email
+  mailbox; it only sets the attribute used by applications and LDAP clients.
 
-Por padrão a conta é criada habilitada e sem exigir troca de senha no
-primeiro logon. Para forçar a troca, adicione `--must-change-at-next-login`.
+By default, the account is created enabled and without forcing a password
+change at first logon. To force a password change, add
+`--must-change-at-next-login`.
 
-Para conferir os atributos do usuário criado:
+To inspect the created user's attributes:
 
 ```bash
 samba-tool user show ana.silva
 ```
 
-Autenticar via Kerberos:
+Authenticate with Kerberos:
 
 ```bash
 kinit administrator
 klist
 ```
 
-Consultar via LDAP (a partir do host, se a porta 389 estiver mapeada):
+Query through LDAP from the host if port 389 is mapped:
 
 ```bash
 ldapsearch -H ldap://localhost -x -D "administrator@EXAMPLE.LOCAL" -W \
   -b "dc=example,dc=local"
 ```
 
-Testar SMB:
+Test SMB:
 
 ```bash
 smbclient -L localhost -U administrator
 ```
 
-## Resetando o domínio
+## Resetting the Domain
 
-Os dados ficam nos volumes `samba_data` e `samba_config`. Para reprovisionar
-do zero:
+The data is stored in the `samba_data` and `samba_config` volumes. To provision
+the domain from scratch:
 
 ```bash
 docker compose down
@@ -155,33 +164,32 @@ docker volume rm ad-test_samba_data ad-test_samba_config
 docker compose up -d --build
 ```
 
-## Solucionando problemas
+## Troubleshooting
 
-**Porta 53 já em uso ao subir o container** (`address already in use`): em
-hosts Ubuntu/Debian o `systemd-resolved` costuma ocupar a porta 53 em
-`127.0.0.53`. Para liberar a porta para o container, desative o stub
-listener dele:
+**Port 53 is already in use when starting the container**
+(`address already in use`): on Ubuntu/Debian hosts, `systemd-resolved` often
+uses port 53 on `127.0.0.53`. To free the port for the container, disable its
+stub listener:
 
 ```bash
 sudo sed -i 's/^#\?DNSStubListener=.*/DNSStubListener=no/' /etc/systemd/resolved.conf
 sudo systemctl restart systemd-resolved
 ```
 
-(isso não afeta a resolução de DNS do host, que continua via
-`/etc/resolv.conf`/`127.0.0.1`). Alternativamente, remova o mapeamento da
-porta 53 do `docker-compose.yml` se não precisar usar o AD como servidor DNS
-a partir do host.
+This does not affect host DNS resolution, which continues through
+`/etc/resolv.conf`/`127.0.0.1`. Alternatively, remove the port 53 mapping from
+`docker-compose.yml` if you do not need to use the AD as a DNS server from the
+host.
 
-## Observações sobre privilégios
+## Privilege Notes
 
-Samba como AD DC precisa de algumas capabilities extras e do AppArmor
-desabilitado para o container (já configurado no `docker-compose.yml` via
-`cap_add` e `security_opt: apparmor:unconfined`). Se mesmo assim aparecerem
-erros relacionados a ACL/xattr no log, como alternativa (válida em ambiente
-de teste) é possível rodar o serviço com `privileged: true` no
-`docker-compose.yml` em vez da lista de `cap_add`.
+Samba as an AD DC needs extra capabilities and AppArmor disabled for the
+container. This is already configured in `docker-compose.yml` through `cap_add`
+and `security_opt: apparmor:unconfined`. If ACL/xattr errors still appear in
+the logs, an acceptable alternative for a test environment is to run the service
+with `privileged: true` in `docker-compose.yml` instead of the `cap_add` list.
 
-Por padrão o container usa rede em modo `bridge` com as portas mapeadas
-explicitamente. Para um cenário mais próximo de um AD real (broadcast
-NetBIOS, descoberta automática por clientes Windows/Linux na rede), pode-se
-trocar para `network_mode: host` no `docker-compose.yml`.
+By default, the container uses bridge networking with explicit port mappings.
+For a setup closer to a real AD environment, with NetBIOS broadcast and
+automatic discovery by Windows/Linux clients on the network, you can switch to
+`network_mode: host` in `docker-compose.yml`.
