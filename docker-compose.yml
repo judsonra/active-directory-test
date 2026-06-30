@@ -1,0 +1,59 @@
+services:
+  samba-ad-dc:
+    build: .
+    image: samba-ad-dc-test:latest
+    container_name: ${CONTAINER_NAME:-samba-ad-dc}
+    hostname: ${SAMBA_HOSTNAME:-dc1}
+    environment:
+      DOMAIN_REALM: ${DOMAIN_REALM:-EXAMPLE.LOCAL}
+      DOMAIN_NAME: ${DOMAIN_NAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no arquivo .env}
+      DNS_FORWARDER: ${DNS_FORWARDER:-}
+      SAMBA_DEBUG_LEVEL: ${SAMBA_DEBUG_LEVEL:-1}
+      TZ: ${TZ:-America/Sao_Paulo}
+    volumes:
+      - samba_data:/var/lib/samba
+      - samba_config:/etc/samba
+    cap_add:
+      - NET_ADMIN
+      - SYS_ADMIN
+      - SYS_NICE
+      - SYS_TIME
+      - DAC_READ_SEARCH
+      - DAC_OVERRIDE
+      - FOWNER
+      - CHOWN
+      - KILL
+      - AUDIT_WRITE
+      - SETFCAP
+    security_opt:
+      - apparmor:unconfined
+    # ports:
+    #   - "53:53/tcp"
+    #   - "53:53/udp"
+    #   - "88:88/tcp"
+    #   - "88:88/udp"
+    #   - "135:135/tcp"
+    #   - "137:137/udp"
+    #   - "138:138/udp"
+    #   - "139:139/tcp"
+    #   - "389:389/tcp"
+    #   - "389:389/udp"
+    #   - "445:445/tcp"
+    #   - "464:464/tcp"
+    #   - "464:464/udp"
+    #   - "636:636/tcp"
+    #   - "3268:3268/tcp"
+    #   - "3269:3269/tcp"
+    #   - "49152-49172:49152-49172/tcp"
+    healthcheck:
+      test: ["CMD-SHELL", "smbclient -L localhost -U% -m SMB3 >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+volumes:
+  samba_data:
+  samba_config:
